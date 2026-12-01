@@ -15,3 +15,7 @@ docs/CLAUDE_CODE_INSTRUCTIONS.md
 # Report tooling scratch files
 report/build/
 report/.venv/
+
+# Python cache (report tooling) and Word lock files
+__pycache__/
+~$*
