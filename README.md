@@ -23,5 +23,5 @@ Team: Jahnavi Kedia · Shrutthi Khatta · Snehil Raut
 | `src/`, `tests/` | Simulator and tests (C, `printf`/`putchar` only) |
 | `programs/` | C sources that were translated to assembly |
 | `output/` | Saved program output |
-| `report/` | Report sources and PDFs |
+| `report/` | Report PDFs, editable Word versions (`.docx`), and the scripts that build them |
 | `docs/` | Spec, team guide, study guide (not in the zips) |
