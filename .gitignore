@@ -8,3 +8,6 @@ test_cpu
 
 # Word lock files
 ~$*
+
+# Unzipped copies of the upload packages
+submission/*/sim16_assignment*/
