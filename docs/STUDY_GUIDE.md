@@ -143,7 +143,7 @@ One line: `#define ASSIGNMENT 0 | 1 | 2`. `programs.c` uses `#if` to include onl
 |---|---|
 | How do you test "nothing changed"? | Copy the CPU struct before the step, compare every field after |
 | Why raw hex tests? | They test the CPU without depending on the assembler |
-| Why do counts differ per build (265 / 221 / 242)? | Tests of programs not in the build are left out with `#if` |
+| Why do counts differ per build (269 / 225 / 246)? | Tests of programs not in the build are left out with `#if` |
 
 ---
 
@@ -215,8 +215,9 @@ Recursive program: code 0x00–0x12, `n` = 5 at 0x60, `result` at 0x61, heap emp
 
 | Function | Prints |
 |---|---|
-| `print_step` | `STEP n @addr word instr`, registers, memory grid (Assignment 1) |
-| `print_memory_grid` | rows of 8 words: TEXT/DATA rows in use, HEAP 0x80, STACK F0, F8 |
+| `print_step` | `STEP n @addr word instr`, registers, memory (Assignment 1) |
+| `print_word` | one memory word: address, binary, hex, `*` if changed, ASCII (its 2 bytes; `.` = not printable) |
+| `print_memory` | one line per word: the instructions (decoded), the data, and heap / stack words in use |
 | `print_segments` | title + 4 segments: TEXT decoded, DATA names, HEAP, STACK (Assignment 2) |
 | `print_stack` | SP…0xFF with `saved FP` / `return addr` / `arg` / `local` and frame brackets |
 | `walk_frames` | follows saved FPs from FP up to 0x100; stops if FP doesn't increase (safety) |
@@ -227,7 +228,8 @@ Recursive program: code 0x00–0x12, `n` = 5 at 0x60, `result` at 0x61, heap emp
 | How do you know what changed? | compare `prev` snapshot with current: different → `*` |
 | How is the frame's name found? | the word before the return address is the CALL; its addr8 is the target, the label there is `fact` |
 | Why no trailing spaces? | the last column is printed without padding |
-| Why only some memory rows? | small block that holds code, data, heap start and stack top, same rows every step |
+| Why only some of memory? | a small block: only the words the program uses |
+| How is binary printed? | `word_to_binary` in `text.c`: shift right, take the lowest bit, from bit 15 down to 0 |
 
 ### power program (8²)
 

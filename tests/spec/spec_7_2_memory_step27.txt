@@ -1,0 +1,12 @@
+MEMORY  (* = changed by this instruction)
+  ADDR BINARY               HEX   ASCII NAME     CONTENTS
+  00   0001 1001 0110 0000  1960  .`    main:    LD R1, n
+  01   0001 0000 0000 0001  1001  ..             LDI R0, 1
+  02   0101 0000 0010 0000  5020  P     loop:    MUL R0, R1
+  03   0110 0001 0000 0001  6101  a.             SUBI R1, 1
+  04   1000 1000 0000 0010  8802  ..             JNZ loop
+  05   0010 0000 0110 0001  2061   a             ST R0, result       <- ran
+  06   1011 1000 0000 0000  B800  ..             OUT R0
+  07   0000 0000 0000 0000  0000  ..             HALT
+  60   0000 0000 0000 1000  0008  ..    n        8
+  61   1001 1101 1000 0000  9D80* ..    result   40320

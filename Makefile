@@ -51,9 +51,9 @@ outputs: sim16
 # Cut the SPEC 7.2 / 7.3 / 7.4 example blocks out of the real output and
 # compare them with tests/spec/*.txt (copied from docs/SPEC.md). No diff = match.
 spec-check: outputs
-	awk '/^STEP 27 /{p=1} p{n++} p && n>=5 && n<=11' output/factorial_trace.txt \
-		| diff tests/spec/spec_7_2_grid_step27.txt -
-	awk '/^STEP 3 /{p=1; print prev} p && n<11 {print; n++} {prev=$$0}' \
+	awk '/^STEP 27 /{p=1} p && /^MEMORY/{m=1} m && /^$$/{exit} m' output/factorial_trace.txt \
+		| diff tests/spec/spec_7_2_memory_step27.txt -
+	awk '/^STEP 3 /{p=1; print prev} p && /^$$/{exit} p{print} {prev=$$0}' \
 		output/factorial_trace.txt | diff tests/spec/spec_7_3_step3.txt -
 	awk '/AFTER CALL #2:/{p=1; print prev} p{print} p && /\(free\)/{exit} {prev=$$0}' \
 		output/recursive_calls.txt | diff tests/spec/spec_7_4_call2.txt -

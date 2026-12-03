@@ -1,7 +1,7 @@
 /*
  * isa.h -- SIM16 instruction set: shared constants and types
  *
- * Purpose : the team's agreed design (SPEC 3.1-3.4): word size, memory map,
+ * Purpose : the team's agreed design: word size, memory map,
  *           registers, instruction fields, opcodes, error kinds, and the
  *           Program struct passed from the assembler to the loader.
  * Used by : every other file (both assignments).
@@ -9,11 +9,11 @@
 #ifndef ISA_H
 #define ISA_H
 
-/* ---- Word and memory --------------------------------------------------- */
+/* ---- Word and memory ------------------------------------------------- */
 #define WORD_MASK   0xFFFF      /* every register and memory cell is 16 bits */
 #define MEM_SIZE    256         /* word-addressed: 0x00 .. 0xFF */
 
-/* ---- Memory map: 4 segments (start inclusive, end exclusive) ----------- */
+/* ---- Memory map: 4 segments (start inclusive, end exclusive) --------- */
 #define TEXT_BASE   0x00        /* 96 words: machine code */
 #define TEXT_END    0x60
 #define DATA_BASE   0x60        /* 32 words: global variables */
@@ -27,12 +27,12 @@
 #define TEXT_SIZE   (TEXT_END - TEXT_BASE)     /* 96 */
 #define DATA_SIZE   (DATA_END - DATA_BASE)     /* 32 */
 
-/* ---- Registers --------------------------------------------------------- */
+/* ---- Registers ------------------------------------------------------- */
 #define NUM_REGS    8           /* R0..R7 */
 #define REG_FP      6           /* R6 = frame pointer */
 #define REG_SP      7           /* R7 = stack pointer */
 
-/* ---- Instruction word fields (SPEC 3.3) --------------------------------
+/* ---- Instruction word fields --------------------------------
  *  15      11 10   8 7    5 4      0
  * +----------+------+------+--------+
  * |  opcode  |  rd  |  rs  |  off5  |
@@ -47,7 +47,7 @@
 #define IMM8_MASK   0xFF
 #define OFF5_MASK   0x1F
 
-/* ---- Opcodes (SPEC 3.4); 0x18..0x1F are reserved -> invalid opcode ----- */
+/* ---- Opcodes; 0x18..0x1F are reserved -> invalid opcode -------------- */
 #define OP_HALT     0x00
 #define OP_NOP      0x01
 #define OP_LDI      0x02
@@ -74,7 +74,7 @@
 #define OP_OUT      0x17
 #define NUM_OPCODES 24          /* valid opcodes are 0 .. NUM_OPCODES-1 */
 
-/* ---- Instruction formats (SPEC 3.3) ------------------------------------ */
+/* ---- Instruction formats --------------------------------------------- */
 #define FMT_N       0           /* no operands        HALT */
 #define FMT_R       1           /* rd, rs             ADD R1, R2 */
 #define FMT_I       2           /* rd, imm8           LDI R1, 5 */
@@ -82,13 +82,13 @@
 #define FMT_J       4           /* addr8              JMP loop */
 #define FMT_S       5           /* rd only            PUSH R1 */
 
-/* ---- Limits ------------------------------------------------------------ */
+/* ---- Limits ---------------------------------------------------------- */
 #define DEFAULT_MAX_STEPS 10000 /* stop runaway programs */
 #define MAX_OUTPUT  16          /* values kept from OUT */
 #define NAME_LEN    32          /* max label length + 1 */
 #define MAX_SYMBOLS 64          /* labels per program */
 
-/* ---- Error kinds (messages in SPEC 3.8, printed by print_error) -------- */
+/* ---- Error kinds (messages printed by print_error) ------------------- */
 enum {
     ERR_NONE = 0,
     /* cpu */
@@ -124,7 +124,7 @@ enum {
     ERR_TOO_MANY_LABELS     /* too many labels (max 64) */
 };
 
-/* ---- Shared types ------------------------------------------------------ */
+/* ---- Shared types ---------------------------------------------------- */
 
 /* One error, filled in by the function that found it. */
 typedef struct {
@@ -141,7 +141,7 @@ typedef struct {
     int addr;
 } Symbol;
 
-/* The assembled program ("object"): assembler -> loader (SPEC 4.1). */
+/* The assembled program ("object"): assembler -> loader. */
 typedef struct {
     unsigned short text[TEXT_SIZE];     /* machine code, goes to 0x00.. */
     int text_len;

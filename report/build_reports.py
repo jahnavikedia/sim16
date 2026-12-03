@@ -11,6 +11,7 @@ Outputs: report/Assignment1_CPU_Design.pdf, report/Assignment2_Program_Layout.pd
 
 import html
 import os
+import re
 import subprocess
 import sys
 
@@ -120,31 +121,28 @@ def title_page(rep, assignment, subtitle):
 
 
 CONTRIB = [
-    ("Jahnavi",
-     "CPU core (<code>cpu.c</code>, <code>cpu.h</code>): registers, fetch/decode/execute, all 24 "
-     "instructions, flags, stack operations, CALL/RET; unit tests and golden runs "
-     "(<code>tests/test_cpu.c</code>)",
-     "CPU block diagram, instruction encoding table, ISA summary (registers, memory map), "
-     "Assignment 1 execution-trace pages"),
-    ("Shrutthi",
-     "Assembler (<code>assembler.c</code>, <code>text.c</code>): two-pass assembly and disassembly; "
-     "command-line runner (<code>main.c</code>), <code>Makefile</code>, <code>README.md</code>; the 8! "
-     "assembly program and the recursive factorial C program with its assembly translation",
-     "C &harr; assembly translation tables, stack-frame / calling-convention diagram, program-layout "
-     "(segment) diagram"),
-    ("Snehil",
-     "Loader (<code>loader.c</code>): placing the program into the four segments; printer "
-     "(<code>printer.c</code>): memory grid, step traces, four-segment views, per-call stack frames; "
-     "the 8&sup2; C program with its assembly translation",
-     "Assignment 2 per-call memory pages; assembled and formatted both reports"),
+    ("Jahnavi Kedia",
+     "Jahnavi wrote the CPU core (<code>cpu.c</code>): fetch/decode/execute, all 24 instructions, "
+     "flags, the stack and CALL/RET, and the unit tests (<code>tests/test_cpu.c</code>). "
+     "In the reports, Jahnavi covered the CPU block diagram, the instruction encoding table, the ISA summary "
+     "and the Assignment 1 execution traces."),
+    ("Shrutthi Khatta",
+     "Shrutthi wrote the two-pass assembler and disassembler (<code>assembler.c</code>, "
+     "<code>text.c</code>), the command line (<code>main.c</code>), the <code>Makefile</code> and the README. "
+     "Shrutthi also covered the 8! assembly program and the recursive factorial program in C and assembly. "
+     "In the reports, Shrutthi covered the C-to-assembly tables and the stack-frame and program-layout diagrams."),
+    ("Snehil Raut",
+     "Snehil wrote the loader (<code>loader.c</code>), which places a program into the four memory "
+     "segments, and the printer (<code>printer.c</code>), which shows memory and stack frames. "
+     "Snehil also wrote the 8&sup2; program in C (<code>power.c</code>) and its assembly translation. "
+     "In the reports, Snehil covered the Assignment 2 memory pages and the formatting of both PDFs."),
 ]
 
 
 def contributions_page(rep):
     body = '<h1>Team contributions</h1>'
-    body += tab([("<b>%s</b>" % m, c, r) for m, c, r in CONTRIB], rep.table("Team member contributions"),
-                ["Member", "Code", "Report"], ["14%", "50%", "36%"], "contrib")
-    body += '<p class="note"><code>isa.h</code> (the shared instruction-set definition) is the team\'s jointly agreed design.</p>'
+    body += tab([("<b>%s</b>" % m, c) for m, c in CONTRIB], rep.table("Team member contributions"),
+                ["Member", "Contribution"], ["20%", "80%"], "contrib")
     rep.add(body)
 
 
@@ -392,7 +390,7 @@ def stack_growth(views):
                 b.append(box(cx, y, cw, rh, "#fff", "#ddd"))
         sp_y = y0 + (int(v["sp"], 16) - 0xF1) * rh
         b.append(line([(cx + cw + 12, sp_y + 11), (cx + cw + 2, sp_y + 11)], "#b85450", 2))
-    b.append(text(x0 + 2.5 * (cw + 14), y0 + 15 * rh + 22, "Each colour = one frame (saved FP, return addr, arg). Red arrow = SP = FP.", 11, fill="#444"))
+    b.append(text(x0 + 2.5 * (cw + 14), y0 + 15 * rh + 22, "Each colour = one frame (saved FP, return addr, arg). Arrow = SP = FP.", 11, fill="#444"))
     return svg(x0 + 5 * (cw + 14) + 10, y0 + 15 * rh + 34, "".join(b))
 
 
@@ -402,10 +400,10 @@ def parse_stack(view_lines):
     for l in view_lines:
         if l.startswith("[STACK]"):
             sp = l.split("SP=")[1].split()[0]
-        if len(l) > 30 and l.startswith("  ") and l[2:4].strip() and l[4:8] == "    " and sp:
+        if sp and re.match(r"  [0-9A-F]{2}   [01]{4} ", l):       # ADDR BINARY HEX ASCII DEC CONTENTS FRAME
             addr = int(l[2:4], 16)
-            val = l[8:12]
-            content = l[21:43].strip()
+            val = l[28:32]
+            content = l[45:57].strip()
             if "+-- " in l:
                 frame_no += 1
                 if not name:
@@ -528,18 +526,26 @@ def trace_pages(rep, run_lines, prog_title, short, listing, map_page=None):
     rep.add('<h1>%s</h1>' % prog_title + fig(pre(final + ["", summary]), rep.figure("%s final state (after HALT)" % short[0])))
 
 
+def binary_of(hex_word):
+    """"5020" -> "01010 000 00100000" (opcode, rd, rest), kept on one line."""
+    if len(hex_word) != 4:
+        return hex_word
+    b = format(int(hex_word, 16), "016b")
+    return "&nbsp;".join([b[:5], b[5:8], b[8:]])
+
+
 def build_a1():
     rep = Report("Assignment 1: CPU Design")
     title_page(rep, "CPU Design", "a 16-bit CPU of our own design")
     contributions_page(rep)
     rep.add('<h1>CPU design</h1><p class="sub">16-bit words &middot; 256-word memory &middot; 8 registers &middot; 24 instructions</p>'
             + fig(cpu_block_diagram(), rep.figure("SIM16 CPU block diagram")))
-    enc = [(r[0], "<b>%s</b>" % r[1], r[2], code_html(r[3]), r[4], code_html(r[5]), code_html(r[6])) for r in ENCODING]
+    enc = [(r[0], "<b>%s</b>" % r[1], r[2], code_html(r[3]), r[4], code_html(r[5]), '<span class="mono bits">%s</span>' % binary_of(r[6]), code_html(r[6])) for r in ENCODING]
     rep.add('<h1>Instruction encoding</h1>'
             + fig(bit_layout(), rep.figure("Instruction word layout (one 16-bit word per instruction)"))
             + tab(enc, rep.table("Instruction encoding (all 24 instructions)"),
-                  ["Op", "Mnemonic", "Fmt", "Syntax", "Meaning", "Example", "Hex"],
-                  ["8%", "9%", "5%", "19%", "30%", "18%", "7%"], "enc"))
+                  ["Op", "Mnemonic", "Fmt", "Syntax", "Meaning", "Example", "Binary", "Hex"],
+                  ["8%", "9%", "4%", "17%", "23%", "15%", "18%", "6%"], "enc"))
     regs = [("<b>%s</b>" % a, code_html(b), c) for a, b, c in REGISTERS]
     fmts = [("N", code_html("HALT"), "HALT, NOP, RET"), ("R", code_html("ADD rd, rs"), "MOV, ADD, SUB, MUL, CMP"),
             ("I", code_html("LDI rd, imm8"), "LDI, LD, ST, ADDI, SUBI, CMPI"), ("M", code_html("LDR rd, [rs+off5]"), "LDR, STR"),
@@ -575,7 +581,7 @@ def build_a2():
     lines = read_output("recursive_calls.txt")
     blocks, summary = chunks(lines)
     load, calls, final = blocks[0], blocks[1:-1], blocks[-1]
-    rep.add('<h1>Program loaded into memory</h1>' + fig(pre(load), rep.figure("Program loaded into memory (step 0): the 4 segments, code decoded")))
+    rep.add('<h1>Program loaded into memory</h1>' + fig(pre(load), rep.figure("Program loaded into memory (step 0): the 4 segments, code in binary and decoded")))
     calls = [[l for l in v if not l.startswith("OUTPUT>")] for v in calls]   # I/O left out of memory views
     for v in calls:
         while v and v[-1] == "":
@@ -623,6 +629,7 @@ table.enc td, table.enc th { font-size: 8.2pt; padding: 2px 5px; }
 table.contrib td { font-size: 10pt; padding: 8px 8px; line-height: 1.35; }
 table.map td { font-size: 9pt; }
 table.small-tab { width: 60%%; }
+.mono.bits { font-size: 7.3pt !important; white-space: nowrap; }
 code, .mono { font-family: Menlo, "Courier New", monospace; font-size: 8.3pt; }
 .two { display: flex; gap: 18px; } .two > div { flex: 1; }
 .title { text-align: center; padding-top: 2.1in; }

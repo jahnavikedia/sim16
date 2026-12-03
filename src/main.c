@@ -116,7 +116,7 @@ static int run_program(const ProgramSource *src, const char *mode)
         }
 
         if (text_equal(mode, "trace")) {
-            print_step(&prev, &cpu, &prog, 0);  /* memory after EVERY step */
+            print_step(&prev, &cpu, &prog);  /* memory after EVERY step */
             printf("\n");
         } else if (text_equal(mode, "calls") && cpu.last_event.type == EV_CALL) {
             /* title: "AFTER CALL #k: name(arg)" */

@@ -631,26 +631,23 @@ PC=03  IR=5020  Z=0 N=0
 R0=0008* R1=0008  R2=0000  R3=0000  R4=0000  R5=0000  FP=0100  SP=0100
 ```
 
-### 7.2 Memory grid (8 words per row)
+### 7.2 Memory block (one word per line)
 
-Row label = `SEGMENT ADDR`. Cell = `%04X` + (`*` if changed vs prev, else space) + space.
-
-**Compact rows (default)**:
-- TEXT rows covering `0x00 … len(text)−1`
-- DATA rows covering `0x60 … 0x60+len(data)−1` (at least one row)
-- HEAP: one row `0x80` (shows it is empty)
-- STACK: always rows `0xF0` and `0xF8` (the top 16 stack words). If SP drops below `0xF0`, also include every row from SP's row up to `0xE8`.
-
-For all three of our programs this gives the **same rows at every step** (the deepest stack, fact(1), reaches `0xF1`), so step blocks line up when flipped through in the PDF. `full=True` prints all 32 rows. Example (factorial, step 27: `ST R0, result`):
+Each line: address, 16-bit word in binary, hex (`*` if changed), its two bytes as ASCII (`.` = not printable), then what it means. Words shown: all TEXT and DATA words of the program, non-zero HEAP words, and STACK words `SP ... 0xFF`. `<- ran` marks the instruction that just ran. Example (factorial, step 27):
 
 ```
 MEMORY  (* = changed by this instruction)
-            +0    +1    +2    +3    +4    +5    +6    +7
-TEXT   00   1960  1001  5020  6101  8802  2061  B800  0000
-DATA   60   0008  9D80* 0000  0000  0000  0000  0000  0000
-HEAP   80   0000  0000  0000  0000  0000  0000  0000  0000
-STACK  F0   0000  0000  0000  0000  0000  0000  0000  0000
-STACK  F8   0000  0000  0000  0000  0000  0000  0000  0000
+  ADDR BINARY               HEX   ASCII NAME     CONTENTS
+  00   0001 1001 0110 0000  1960  .`    main:    LD R1, n
+  01   0001 0000 0000 0001  1001  ..             LDI R0, 1
+  02   0101 0000 0010 0000  5020  P     loop:    MUL R0, R1
+  03   0110 0001 0000 0001  6101  a.             SUBI R1, 1
+  04   1000 1000 0000 0010  8802  ..             JNZ loop
+  05   0010 0000 0110 0001  2061   a             ST R0, result       <- ran
+  06   1011 1000 0000 0000  B800  ..             OUT R0
+  07   0000 0000 0000 0000  0000  ..             HALT
+  60   0000 0000 0000 1000  0008  ..    n        8
+  61   1001 1101 1000 0000  9D80* ..    result   40320
 ```
 
 ### 7.3 Step block (Assignment 1: printed after EVERY instruction)
@@ -662,12 +659,17 @@ STEP 3   @02  5020  MUL R0, R1
 PC=03  IR=5020  Z=0 N=0
 R0=0008* R1=0008  R2=0000  R3=0000  R4=0000  R5=0000  FP=0100  SP=0100
 MEMORY  (* = changed by this instruction)
-            +0    +1    +2    +3    +4    +5    +6    +7
-TEXT   00   1960  1001  5020  6101  8802  2061  B800  0000
-DATA   60   0008  0000  0000  0000  0000  0000  0000  0000
-HEAP   80   0000  0000  0000  0000  0000  0000  0000  0000
-STACK  F0   0000  0000  0000  0000  0000  0000  0000  0000
-STACK  F8   0000  0000  0000  0000  0000  0000  0000  0000
+  ADDR BINARY               HEX   ASCII NAME     CONTENTS
+  00   0001 1001 0110 0000  1960  .`    main:    LD R1, n
+  01   0001 0000 0000 0001  1001  ..             LDI R0, 1
+  02   0101 0000 0010 0000  5020  P     loop:    MUL R0, R1          <- ran
+  03   0110 0001 0000 0001  6101  a.             SUBI R1, 1
+  04   1000 1000 0000 0010  8802  ..             JNZ loop
+  05   0010 0000 0110 0001  2061   a             ST R0, result
+  06   1011 1000 0000 0000  B800  ..             OUT R0
+  07   0000 0000 0000 0000  0000  ..             HALT
+  60   0000 0000 0000 1000  0008  ..    n        8
+  61   0000 0000 0000 0000  0000  ..    result   0
 ```
 If the step's event is OUT, add a line `OUTPUT> 40320` (decimal) after the header line.
 
@@ -683,45 +685,45 @@ PC=07  IR=A807  Z=0 N=0
 R0=0000  R1=0004* R2=0000  R3=0000  R4=0000  R5=0000  FP=00FA* SP=00FA*
 
 [TEXT]  0x00-0x5F   19 of 96 words used
-  ADDR  HEX    LABEL    INSTRUCTION
-  00    1960   main:    LD R1, n
-  01    9900            PUSH R1
-  02    A807            CALL fact
-  03    5F01            ADDI SP, 1
-  04    2061            ST R0, result
-  05    B800            OUT R0
-  06    0000            HALT
-  07    29C2   fact:    LDR R1, [FP+2]      <- PC
-  08    7102            CMPI R1, 2
-  09    9011            JN base
-  0A    6101            SUBI R1, 1
-  0B    9900            PUSH R1
-  0C    A807            CALL fact
-  0D    5F01            ADDI SP, 1
-  0E    29C2            LDR R1, [FP+2]
-  0F    5020            MUL R0, R1
-  10    B000            RET
-  11    1001   base:    LDI R0, 1
-  12    B000            RET
+  ADDR BINARY               HEX   ASCII LABEL    INSTRUCTION
+  00   0001 1001 0110 0000  1960  .`    main:    LD R1, n
+  01   1001 1001 0000 0000  9900  ..             PUSH R1
+  02   1010 1000 0000 0111  A807  ..             CALL fact
+  03   0101 1111 0000 0001  5F01  _.             ADDI SP, 1
+  04   0010 0000 0110 0001  2061   a             ST R0, result
+  05   1011 1000 0000 0000  B800  ..             OUT R0
+  06   0000 0000 0000 0000  0000  ..             HALT
+  07   0010 1001 1100 0010  29C2  ).    fact:    LDR R1, [FP+2]      <- PC
+  08   0111 0001 0000 0010  7102  q.             CMPI R1, 2
+  09   1001 0000 0001 0001  9011  ..             JN base
+  0A   0110 0001 0000 0001  6101  a.             SUBI R1, 1
+  0B   1001 1001 0000 0000  9900  ..             PUSH R1
+  0C   1010 1000 0000 0111  A807  ..             CALL fact
+  0D   0101 1111 0000 0001  5F01  _.             ADDI SP, 1
+  0E   0010 1001 1100 0010  29C2  ).             LDR R1, [FP+2]
+  0F   0101 0000 0010 0000  5020  P              MUL R0, R1
+  10   1011 0000 0000 0000  B000  ..             RET
+  11   0001 0000 0000 0001  1001  ..    base:    LDI R0, 1
+  12   1011 0000 0000 0000  B000  ..             RET
   13-5F (unused)
 
 [DATA]  0x60-0x7F   2 of 32 words used
-  ADDR  HEX    NAME     VALUE
-  60    0005   n        5
-  61    0000   result   0
+  ADDR BINARY               HEX   ASCII NAME     VALUE
+  60   0000 0000 0000 0101  0005  ..    n        5
+  61   0000 0000 0000 0000  0000  ..    result   0
   62-7F (unused)
 
 [HEAP]  0x80-0x9F
   (empty -- program uses no dynamic memory)
 
 [STACK] 0xA0-0xFF   6 of 96 words used   SP=FA  FP=FA   (grows down)
-  ADDR  HEX    DEC   CONTENTS              FRAME
-  FA    00FD*  253   saved FP              +-- fact(4)   <- SP, FP
-  FB    000D*   13   return addr           |
-  FC    0004*    4   arg                   +--
-  FD    0100   256   saved FP              +-- fact(5)
-  FE    0003     3   return addr           |
-  FF    0005     5   arg                   +--
+  ADDR BINARY               HEX   ASCII DEC  CONTENTS    FRAME
+  FA   0000 0000 1111 1101  00FD* ..    253  saved FP    +-- fact(4) <- SP, FP
+  FB   0000 0000 0000 1101  000D* ..     13  return addr |
+  FC   0000 0000 0000 0100  0004* ..      4  arg         +--
+  FD   0000 0001 0000 0000  0100  ..    256  saved FP    +-- fact(5)
+  FE   0000 0000 0000 0011  0003  ..      3  return addr |
+  FF   0000 0000 0000 0101  0005  ..      5  arg         +--
   A0-F9 (free)
 ```
 
@@ -746,17 +748,17 @@ Every output line has trailing spaces removed (`.rstrip()`). Separator lines are
 |---|---|
 | Register line 1 | `"PC=%02X  IR=%04X  Z=%d N=%d" % (pc, ir, Z, N)` |
 | Register line 2 | `" ".join("%s=%04X%s" % (REG_NAMES[i], regs[i], mk) for i in range(8))` |
-| Grid title | `"MEMORY  (* = changed by this instruction)"` |
-| Grid header | `" " * 12 + "".join("+%-5d" % i for i in range(8))` |
-| Grid row | `"%-6s %02X   " % (segment_of(row), row) + "".join("%04X%s " % (mem[a], mk) for a in row..row+7)` |
+| Memory title | `"MEMORY  (* = changed by this instruction)"` |
+| Column header | `"  ADDR %-19s  %-6s%-6s%s"` (BINARY, HEX, ASCII, then the other columns) |
+| Memory word (start of every row below) | `"  %02X   %s  %04X%c %-6s"` (address, binary, hex, mark, ASCII) |
 | Step header | `"STEP %-3d @%02X  %04X  %s" % (step, exec_addr, ir, disassemble(ir, symbols))` |
 | Segment-view title | `" " + title + " " * (78 - 1 - len(title) - len(right)) + right`, where `right = "step %d" % step` |
-| TEXT header / row | `"  ADDR  HEX    LABEL    INSTRUCTION"` / `"  %02X    %04X%s  %-9s%-20s" % (a, w, mk, label_with_colon, disasm)`, then `+ "<- PC"` on the PC line |
+| TEXT row | memory word + `"%-9s%s"` (label, instruction); marked line: `"%-9s%-20s%s"` with `<- PC` or `<- ran` |
 | TEXT/DATA footer | `"  %02X-5F (unused)" % len(text)` / `"  %02X-7F (unused)" % (0x60 + len(data))` |
-| DATA header / row | `"  ADDR  HEX    NAME     VALUE"` / `"  %02X    %04X%s  %-9s%d" % (a, w, mk, name, w)` |
+| DATA row | memory word + `"%-9s%d"` (name, value) |
 | STACK title | `"[STACK] 0xA0-0xFF   %d of 96 words used   SP=%02X  FP=%02X   (grows down)" % (0x100 - SP, SP, FP)` (do **not** mask: SP = 0x100 prints `100`) |
-| STACK header / row | `"  ADDR  HEX    DEC   CONTENTS              FRAME"` / `"  %02X    %04X%s  %3d   %-22s%s" % (a, w, mk, w, contents, frame)` |
-| STACK frame column | first word `"+-- %s(%d)" % (name, arg)`, middle `"|"`, last `"+--"`, local `""`; if SP and/or FP point at this word: `"%-13s <- %s" % (frame, "SP, FP" / "SP" / "FP")` |
+| STACK row | memory word + `"%3d  %-12s%s"` (decimal, contents, frame) |
+| STACK frame column | first word `"+-- %s(%d)" % (name, arg)`, middle `"|"`, last `"+--"`, local `""`; if SP and/or FP point at this word: `"%-11s <- %s" % (frame, "SP, FP" / "SP" / "FP")` |
 | STACK footer | `"  A0-%02X (free)" % (SP - 1)` (omit if SP == 0xA0); empty stack (SP = 0x100): only `"  (empty)"`, with no header, rows or footer |
 
 ---

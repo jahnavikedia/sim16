@@ -216,9 +216,8 @@ def title_page(doc, assignment, subtitle):
 def contributions_page(doc):
     doc.new_page()
     doc.heading("Team contributions")
-    doc.table("Team member contributions", ["Member", "Code", "Report"],
-              [("<b>%s</b>" % m, c, r) for m, c, r in br.CONTRIB], [1.0, 3.6, 2.5], size=10)
-    doc.note("isa.h (the shared instruction-set definition) is the team's jointly agreed design.")
+    doc.table("Team member contributions", ["Member", "Contribution"],
+              [("<b>%s</b>" % m, c) for m, c in br.CONTRIB], [1.4, 5.7], size=10)
 
 
 def run_page(doc, assignment):
@@ -305,9 +304,9 @@ def build_a1():
     doc.image(br.bit_layout(), "a1_bit_layout", 6.4)
     doc.figure_cap("Instruction word layout (one 16-bit word per instruction)")
     doc.table("Instruction encoding (all 24 instructions)",
-              ["Op", "Mnemonic", "Fmt", "Syntax", "Meaning", "Example", "Hex"],
-              [(r[0], "<b>%s</b>" % r[1], r[2], r[3], r[4], r[5], r[6])
-               for r in br.ENCODING], [0.65, 0.75, 0.35, 1.45, 2.15, 1.2, 0.55], mono_cols=(3, 5, 6), size=7.5)
+              ["Op", "Mnemonic", "Fmt", "Syntax", "Meaning", "Example", "Binary", "Hex"],
+              [(r[0], "<b>%s</b>" % r[1], r[2], r[3], r[4], r[5], br.binary_of(r[6]), r[6])
+               for r in br.ENCODING], [0.6, 0.7, 0.35, 1.3, 1.35, 1.05, 1.3, 0.45], mono_cols=(3, 5, 6, 7), size=7)
 
     doc.new_page()
     doc.heading("ISA summary")
@@ -366,7 +365,7 @@ def build_a2():
     doc.new_page()
     doc.heading("Program loaded into memory")
     doc.mono(load, 8.5)
-    doc.figure_cap("Program loaded into memory (step 0): the 4 segments, code decoded")
+    doc.figure_cap("Program loaded into memory (step 0): the 4 segments, code in binary and decoded")
     for k, v in enumerate(calls, 1):
         t = v[1].strip()
         name, step = t.split(": ", 1)[1].split()[0], t.split()[-1]

@@ -1,5 +1,5 @@
 /*
- * loader.c -- place an assembled program into CPU memory (SPEC 4.3)
+ * loader.c -- place an assembled program into CPU memory
  *
  * Purpose : Assignment 2 (how the executable is loaded into memory).
  *

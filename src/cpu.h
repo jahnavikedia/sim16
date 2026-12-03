@@ -2,7 +2,7 @@
  * cpu.h -- SIM16 CPU state and the fetch/decode/execute interface
  *
  * Purpose : Assignment 1 (the CPU design) and Assignment 2 (CALL/RET and
- *           the stack that the recursive program uses). SPEC 3.4-3.6, 5.
+ *           the stack that the recursive program uses).
  */
 #ifndef CPU_H
 #define CPU_H
@@ -16,7 +16,7 @@
 #define EV_OUT  3
 #define EV_HALT 4
 
-/* Event of one step (SPEC 5.3). Unused fields are 0. */
+/* Event of one step. Unused fields are 0. */
 typedef struct {
     int type;           /* EV_... */
     int target;         /* CALL: address jumped to */
@@ -26,7 +26,7 @@ typedef struct {
 } Event;
 
 /*
- * The whole machine state (SPEC 5.1).
+ * The whole machine state.
  * A snapshot is a plain struct copy:  CPU snap = cpu;
  * C copies arrays inside a struct, so the snapshot keeps its own memory and
  * registers, and later steps cannot change it.

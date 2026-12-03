@@ -3,8 +3,6 @@
  *
  * Purpose : Assignment 1 (the CPU we designed) and Assignment 2 (the stack
  *           and CALL/RET used by the recursive program).
- * Spec    : SPEC 3.4 (instructions + flags), 3.5 (step order),
- *           3.6 (stack, CALL, RET), 3.8 (error messages), 5 (state, events).
  *
  * Rule: every check is made BEFORE anything changes, so an instruction that
  * fails leaves the CPU exactly as it was.
@@ -32,7 +30,7 @@ static unsigned short word16(long x)
 }
 
 /*
- * set_flags: Z and N from the 16-bit value of a result (SPEC 3.4).
+ * set_flags: Z and N from the 16-bit value of a result.
  */
 static void set_flags(CPU *cpu, long result)
 {
@@ -50,7 +48,7 @@ static int addr_ok(int addr)
 }
 
 /*
- * cpu_reset: power-on state (SPEC 4.3 step 2).
+ * cpu_reset: power-on state.
  * Memory and R0-R5 are 0, FP = SP = 0x100 (empty stack), PC = 0.
  */
 void cpu_reset(CPU *cpu)
@@ -83,7 +81,7 @@ void cpu_reset(CPU *cpu)
 }
 
 /*
- * cpu_step: execute ONE instruction (SPEC 3.5).
+ * cpu_step: execute ONE instruction.
  *   1. check: not halted, PC in range
  *   2. FETCH  the word at PC
  *   3. DECODE its fields
@@ -112,7 +110,7 @@ int cpu_step(CPU *cpu, SimError *err)
     word = cpu->mem[pc];
     next_pc = pc + 1;                   /* PC now points at the next instruction */
 
-    /* DECODE (SPEC 3.3) */
+    /* DECODE */
     opcode = (word >> OP_SHIFT) & OP_MASK;
     rd = (word >> RD_SHIFT) & REG_MASK;
     rs = (word >> RS_SHIFT) & REG_MASK;

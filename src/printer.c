@@ -1,10 +1,10 @@
 /*
- * printer.c -- every printed view of the simulator (SPEC section 7)
+ * printer.c -- every printed view of the simulator
  *
- * Purpose : Assignment 1: step blocks (registers + memory grid after every
+ * Purpose : Assignment 1: step blocks (registers + memory after every
  *           instruction).  Assignment 2: four-segment views (TEXT decoded,
  *           DATA, HEAP, STACK with frames) at load, after each CALL, at end.
- * Rules   : print directly with printf; widths from SPEC 7.6; no trailing
+ * Rules   : print directly with printf; fixed column widths; no trailing
  *           spaces (the last column is printed without padding).
  */
 #include <stdio.h>
@@ -17,7 +17,7 @@
 /* Register display names (R6 = FP, R7 = SP) */
 static const char *REG_NAMES[NUM_REGS] = { "R0", "R1", "R2", "R3", "R4", "R5", "FP", "SP" };
 
-/* ---- Small helpers ----------------------------------------------------- */
+/* ---- Small helpers --------------------------------------------------- */
 
 /*
  * rule: print a separator line of 78 '=' or '-'.
@@ -42,23 +42,6 @@ static char mem_mark(const CPU *snap, const CPU *prev, int addr)
 static char reg_mark(const CPU *snap, const CPU *prev, int r)
 {
     return (prev != 0 && prev->regs[r] != snap->regs[r]) ? '*' : ' ';
-}
-
-/*
- * segment_name: which of the 4 segments an address is in.
- */
-static const char *segment_name(int addr)
-{
-    if (addr < TEXT_END) {
-        return "TEXT";
-    }
-    if (addr < DATA_END) {
-        return "DATA";
-    }
-    if (addr < HEAP_END) {
-        return "HEAP";
-    }
-    return "STACK";
 }
 
 /*
@@ -89,7 +72,7 @@ static const char *data_label_at(const Program *prog, int addr)
     return "";
 }
 
-/* ---- Errors (SPEC 3.8) -------------------------------------------------- */
+/* ---- Errors ---------------------------------------------------------- */
 
 /*
  * print_hex_addr: "0x1F"; a negative address prints as "-0x10".
@@ -104,7 +87,7 @@ static void print_hex_addr(int addr)
 }
 
 /*
- * print_error: "ERROR: <message>" with the exact SPEC 3.8 wording.
+ * print_error: "ERROR: <message>" with the message for this kind of error.
  */
 void print_error(const SimError *e)
 {
@@ -158,14 +141,14 @@ void print_error(const SimError *e)
     printf("\n");
 }
 
-/* ---- Registers (SPEC 7.1) ----------------------------------------------- */
+/* ---- Registers ------------------------------------------------------- */
 
 /*
  * print_registers:
  *   PC=03  IR=5020  Z=0 N=0
  *   R0=0008* R1=0008  R2=0000  R3=0000  R4=0000  R5=0000  FP=0100  SP=0100
  */
-void print_registers(const CPU *snap, const CPU *prev)
+static void print_registers(const CPU *snap, const CPU *prev)
 {
     int r;
     printf("PC=%02X  IR=%04X  Z=%d N=%d\n", snap->pc, snap->ir, snap->flag_z, snap->flag_n);
@@ -181,76 +164,98 @@ void print_registers(const CPU *snap, const CPU *prev)
     putchar('\n');
 }
 
-/* ---- Memory grid (SPEC 7.2) --------------------------------------------- */
+/* ---- One memory word per line ---------------------------------------- */
 
 /*
- * print_grid_row: one row of 8 words, e.g.
- *   DATA   60   0008  9D80* 0000  0000  0000  0000  0000  0000
+ * print_columns: header for the lines below; rest = the last column names.
  */
-static void print_grid_row(const CPU *snap, const CPU *prev, int row)
+static void print_columns(const char *rest)
+{
+    printf("  ADDR %-19s  %-6s%-6s%s\n", "BINARY", "HEX", "ASCII", rest);
+}
+
+/*
+ * print_word: address, binary, hex and ASCII of one memory word, e.g.
+ *   02   0101 0000 0010 0000  5020  P
+ * The caller prints the rest of the line (what the word means).
+ */
+static void print_word(const CPU *snap, const CPU *prev, int addr)
+{
+    char binary[20];
+    char ascii[3];
+    word_to_binary(snap->mem[addr], binary);
+    word_to_ascii(snap->mem[addr], ascii);
+    printf("  %02X   %s  %04X%c %-6s", addr, binary, snap->mem[addr],
+           mem_mark(snap, prev, addr), ascii);
+}
+
+/*
+ * print_text_word: one instruction, decoded. note = "<- PC" etc., or 0.
+ */
+static void print_text_word(const CPU *snap, const CPU *prev, const Program *prog, int addr,
+                            const char *note)
+{
+    char text[DISASM_LEN];
+    char label[NAME_LEN + 1];
+    const char *name = text_label_at(prog, addr);
+
+    label[0] = '\0';
+    if (name != 0) {
+        text_copy(label, name, NAME_LEN);
+        text_append(label, ":", (int)sizeof(label));
+    }
+    disassemble(snap->mem[addr], prog, text);
+    print_word(snap, prev, addr);
+    if (note != 0) {
+        printf("%-9s%-20s%s\n", label, text, note);
+    } else {
+        printf("%-9s%s\n", label, text);       /* no trailing spaces */
+    }
+}
+
+/*
+ * print_data_word: one variable: its name and decimal value.
+ */
+static void print_data_word(const CPU *snap, const CPU *prev, int addr, const char *name)
+{
+    print_word(snap, prev, addr);
+    printf("%-9s%d\n", name, snap->mem[addr]);
+}
+
+/*
+ * print_memory: the small block of memory shown after every instruction:
+ * the program's instructions and data, plus any heap or stack words in use.
+ *   ran : address of the instruction that just ran
+ */
+static void print_memory(const CPU *snap, const CPU *prev, const Program *prog, int ran)
 {
     int a;
-    printf("%-6s %02X   ", segment_name(row), row);
-    for (a = row; a < row + 8; a++) {
-        char mark = mem_mark(snap, prev, a);
-        printf("%04X", snap->mem[a]);
-        if (a < row + 7) {
-            printf("%c ", mark);
-        } else if (mark == '*') {
-            putchar('*');
-        }
-    }
-    putchar('\n');
-}
-
-/*
- * print_memory_grid: the small block of memory shown after every step.
- *   compact (full = 0): TEXT rows in use, DATA rows in use, HEAP row 0x80,
- *                       STACK rows F0 and F8 (+ rows down to SP if deeper)
- *   full = 1          : all 32 rows
- */
-void print_memory_grid(const CPU *snap, const CPU *prev, const Program *prog, int full)
-{
-    int row, sp_row;
 
     printf("MEMORY  (* = changed by this instruction)\n");
-    printf("            +0    +1    +2    +3    +4    +5    +6    +7\n");
-    if (full) {
-        for (row = 0; row < MEM_SIZE; row += 8) {
-            print_grid_row(snap, prev, row);
+    print_columns("NAME     CONTENTS");
+    for (a = TEXT_BASE; a < TEXT_BASE + prog->text_len; a++) {
+        print_text_word(snap, prev, prog, a, a == ran ? "<- ran" : 0);
+    }
+    for (a = DATA_BASE; a < DATA_BASE + prog->data_len; a++) {
+        print_data_word(snap, prev, a, data_label_at(prog, a));
+    }
+    for (a = HEAP_BASE; a < HEAP_END; a++) {
+        if (snap->mem[a] != 0) {
+            print_data_word(snap, prev, a, "(heap)");
         }
-        return;
     }
-    row = TEXT_BASE;
-    do {                                        /* TEXT rows in use (at least 1) */
-        print_grid_row(snap, prev, row);
-        row += 8;
-    } while (row < TEXT_BASE + prog->text_len);
-    row = DATA_BASE;
-    do {                                        /* DATA rows in use (at least 1) */
-        print_grid_row(snap, prev, row);
-        row += 8;
-    } while (row < DATA_BASE + prog->data_len);
-    print_grid_row(snap, prev, HEAP_BASE);      /* HEAP: one row (empty) */
-
-    sp_row = snap->regs[REG_SP] - (snap->regs[REG_SP] % 8);   /* row holding SP */
-    if (sp_row < STACK_BASE) {
-        sp_row = STACK_BASE;
+    for (a = snap->regs[REG_SP]; a >= STACK_BASE && a < STACK_END; a++) {
+        print_data_word(snap, prev, a, "(stack)");
     }
-    for (row = sp_row; row < 0xF0; row += 8) {  /* deeper stack rows, if any */
-        print_grid_row(snap, prev, row);
-    }
-    print_grid_row(snap, prev, 0xF0);           /* top 16 stack words */
-    print_grid_row(snap, prev, 0xF8);
 }
 
-/* ---- Step block (SPEC 7.3) ---------------------------------------------- */
+/* ---- Step block ------------------------------------------------------ */
 
 /*
  * print_step: one instruction of an Assignment 1 trace:
- *   header (step, address, word, instruction), registers, memory grid.
+ *   header (step, address, word, instruction), registers, memory.
  */
-void print_step(const CPU *prev, const CPU *snap, const Program *prog, int full)
+void print_step(const CPU *prev, const CPU *snap, const Program *prog)
 {
     char text[DISASM_LEN];
     disassemble(snap->ir, prog, text);
@@ -261,10 +266,10 @@ void print_step(const CPU *prev, const CPU *snap, const Program *prog, int full)
         printf("OUTPUT> %d\n", snap->last_event.value);
     }
     print_registers(snap, prev);
-    print_memory_grid(snap, prev, prog, full);
+    print_memory(snap, prev, prog, snap->exec_addr);
 }
 
-/* ---- Four-segment view (SPEC 7.4) --------------------------------------- */
+/* ---- Four-segment view ----------------------------------------------- */
 
 /* Role of a stack word in the frame chain */
 #define ROLE_LOCAL  0       /* not inside a frame */
@@ -274,7 +279,7 @@ void print_step(const CPU *prev, const CPU *snap, const Program *prog, int full)
 #define MAX_FRAMES  32      /* safety guard for a corrupted stack */
 
 /*
- * walk_frames: follow the saved-FP chain from FP up to 0x100 (SPEC 3.7)
+ * walk_frames: follow the saved-FP chain from FP up to 0x100
  * and mark each word's role. Stops if the chain does not go up.
  */
 static void walk_frames(const CPU *snap, int role[MEM_SIZE])
@@ -330,7 +335,7 @@ static void frame_column(const CPU *snap, const Program *prog, const int role[ME
     text_copy(out, frame, size);
     if (addr == sp || addr == fp) {
         len = text_length(out);
-        for (i = len; i < 13; i++) {            /* pad to 13: "%-13s <- SP" */
+        for (i = len; i < 11; i++) {            /* pad to 11: "%-11s <- SP" */
             out[i] = ' ';
         }
         out[i] = '\0';
@@ -344,7 +349,7 @@ static void frame_column(const CPU *snap, const Program *prog, const int role[ME
  * print_stack: the STACK part of the four-segment view: SP .. 0xFF,
  * each word labelled saved FP / return addr / arg / local, frames drawn.
  */
-void print_stack(const CPU *snap, const CPU *prev, const Program *prog)
+static void print_stack(const CPU *snap, const CPU *prev, const Program *prog)
 {
     static const char *CONTENTS[4] = { "local", "saved FP", "return addr", "arg" };
     int role[MEM_SIZE];
@@ -360,15 +365,15 @@ void print_stack(const CPU *snap, const CPU *prev, const Program *prog)
         return;
     }
     walk_frames(snap, role);
-    printf("  ADDR  HEX    DEC   CONTENTS              FRAME\n");
+    print_columns("DEC  CONTENTS    FRAME");
     for (a = (sp < STACK_BASE ? STACK_BASE : sp); a < STACK_TOP; a++) {
         frame_column(snap, prog, role, a, frame, (int)sizeof(frame));
-        printf("  %02X    %04X%c  %3d   ", a, snap->mem[a], mem_mark(snap, prev, a),
-               snap->mem[a]);
+        print_word(snap, prev, a);
+        printf("%3d  ", snap->mem[a]);
         if (frame[0] == '\0') {
             printf("%s\n", CONTENTS[role[a]]);              /* no trailing spaces */
         } else {
-            printf("%-22s%s\n", CONTENTS[role[a]], frame);
+            printf("%-12s%s\n", CONTENTS[role[a]], frame);
         }
     }
     if (sp > STACK_BASE) {
@@ -377,13 +382,11 @@ void print_stack(const CPU *snap, const CPU *prev, const Program *prog)
 }
 
 /*
- * print_segments: Assignment 2 view of all 4 segments (SPEC 7.4):
+ * print_segments: Assignment 2 view of all 4 segments:
  *   title + step, registers, TEXT (decoded), DATA, HEAP, STACK.
  */
 void print_segments(const CPU *snap, const CPU *prev, const Program *prog, const char *title)
 {
-    char text[DISASM_LEN];
-    char label[NAME_LEN + 1];
     int a, i, heap_used = 0;
     int width = text_length(title);
     int step = snap->steps;
@@ -405,21 +408,9 @@ void print_segments(const CPU *snap, const CPU *prev, const Program *prog, const
 
     /* TEXT: one line per instruction, decoded */
     printf("\n[TEXT]  0x00-0x5F   %d of 96 words used\n", prog->text_len);
-    printf("  ADDR  HEX    LABEL    INSTRUCTION\n");
+    print_columns("LABEL    INSTRUCTION");
     for (a = TEXT_BASE; a < TEXT_BASE + prog->text_len; a++) {
-        const char *name = text_label_at(prog, a);
-        label[0] = '\0';
-        if (name != 0) {
-            text_copy(label, name, NAME_LEN);
-            text_append(label, ":", (int)sizeof(label));
-        }
-        disassemble(snap->mem[a], prog, text);
-        printf("  %02X    %04X%c  %-9s", a, snap->mem[a], mem_mark(snap, prev, a), label);
-        if (a == snap->pc) {
-            printf("%-20s<- PC\n", text);
-        } else {
-            printf("%s\n", text);
-        }
+        print_text_word(snap, prev, prog, a, a == snap->pc ? "<- PC" : 0);
     }
     if (prog->text_len < TEXT_SIZE) {
         printf("  %02X-5F (unused)\n", TEXT_BASE + prog->text_len);
@@ -427,10 +418,9 @@ void print_segments(const CPU *snap, const CPU *prev, const Program *prog, const
 
     /* DATA: one line per global, with its name and decimal value */
     printf("\n[DATA]  0x60-0x7F   %d of 32 words used\n", prog->data_len);
-    printf("  ADDR  HEX    NAME     VALUE\n");
+    print_columns("NAME     VALUE");
     for (a = DATA_BASE; a < DATA_BASE + prog->data_len; a++) {
-        printf("  %02X    %04X%c  %-9s%d\n", a, snap->mem[a], mem_mark(snap, prev, a),
-               data_label_at(prog, a), snap->mem[a]);
+        print_data_word(snap, prev, a, data_label_at(prog, a));
     }
     if (prog->data_len < DATA_SIZE) {
         printf("  %02X-7F (unused)\n", DATA_BASE + prog->data_len);
@@ -446,11 +436,10 @@ void print_segments(const CPU *snap, const CPU *prev, const Program *prog, const
     if (!heap_used) {
         printf("  (empty -- program uses no dynamic memory)\n");
     } else {
-        printf("  ADDR  HEX    NAME     VALUE\n");
+        print_columns("NAME     VALUE");
         for (a = HEAP_BASE; a < HEAP_END; a++) {
             if (snap->mem[a] != 0) {
-                printf("  %02X    %04X%c  %-9s%d\n", a, snap->mem[a],
-                       mem_mark(snap, prev, a), data_label_at(prog, a), snap->mem[a]);
+                print_data_word(snap, prev, a, data_label_at(prog, a));
             }
         }
     }
@@ -460,7 +449,7 @@ void print_segments(const CPU *snap, const CPU *prev, const Program *prog, const
     print_stack(snap, prev, prog);
 }
 
-/* ---- Summary (SPEC 7.5) ------------------------------------------------- */
+/* ---- Summary --------------------------------------------------------- */
 
 /*
  * print_summary: "Program halted after 52 steps.  Output: 120"
@@ -478,7 +467,7 @@ void print_summary(const CPU *snap)
     printf("\n");
 }
 
-/* ---- Assembly listing (./sim16 list) ------------------------------------ */
+/* ---- Assembly listing (./sim16 list) --------------------------------- */
 
 /*
  * print_listing: every source line; instruction and .word lines get their

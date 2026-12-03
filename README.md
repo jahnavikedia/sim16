@@ -24,4 +24,4 @@ Team: Jahnavi Kedia · Shrutthi Khatta · Snehil Raut
 | `programs/` | C sources that were translated to assembly |
 | `output/` | Saved program output |
 | `report/` | Report PDFs, editable Word versions (`.docx`), and the scripts that build them |
-| `docs/` | Spec, team guide, study guide (not in the zips) |
+| `docs/` | Spec and study guide (not in the zips) |

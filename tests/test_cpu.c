@@ -1,9 +1,9 @@
 /*
  * test_cpu.c -- unit tests and golden runs for SIM16
  *
- * Purpose : proves the CPU, loader and assembler follow the spec:
+ * Purpose : proves the CPU, loader and assembler work as designed:
  *           one test per instruction (with flags), every error, and the
- *           three reference programs (SPEC 9) with their exact results.
+ *           three reference programs with their exact results.
  * Run     : make test      (or ./test_cpu)
  *
  * CPU tests use raw hex words, so they run in every build.
@@ -16,7 +16,7 @@
 #include "../src/assembler.h"
 #include "../src/programs.h"
 
-/* ---- Tiny test framework ---------------------------------------------- */
+/* ---- Tiny test framework --------------------------------------------- */
 
 static int passed = 0;
 static int failed = 0;
@@ -34,7 +34,7 @@ static void check(int cond, const char *message)
     }
 }
 
-/* ---- Helpers ----------------------------------------------------------- */
+/* ---- Helpers --------------------------------------------------------- */
 
 /*
  * make_cpu: reset cpu, put words at 0x00.. (text) and 0x60.. (data).
@@ -107,7 +107,7 @@ static void expect_error(CPU *cpu, int kind, const char *message)
     check(same_cpu(&before, cpu), "failed instruction changed nothing");
 }
 
-/* ---- Reset and snapshot ------------------------------------------------ */
+/* ---- Reset and snapshot ---------------------------------------------- */
 
 static void test_reset(void)
 {
@@ -143,7 +143,7 @@ static void test_snapshot_is_copy(void)
     check(cpu.mem[0] == 0x1005, "snapshot: has its own memory");
 }
 
-/* ---- One test per instruction ------------------------------------------ */
+/* ---- One test per instruction ---------------------------------------- */
 
 static void test_halt(void)
 {
@@ -434,7 +434,7 @@ static void test_out(void)
     check(cpu.last_event.type == EV_OUT && cpu.last_event.value == 5, "OUT event");
 }
 
-/* ---- Errors (SPEC 3.8): each must change nothing ------------------------ */
+/* ---- Errors: each must change nothing -------------------------------- */
 
 static void test_errors(void)
 {
@@ -516,7 +516,7 @@ static void test_max_steps(void)
     check(cpu.steps == 48, "48 CALLs fill the 96-word stack");
 }
 
-/* ---- Loader (SPEC 4.3) -------------------------------------------------- */
+/* ---- Loader ---------------------------------------------------------- */
 
 static void test_loader(void)
 {
@@ -560,11 +560,12 @@ static void test_loader(void)
           "loader: bad object format");
 }
 
-/* ---- String helpers (text.c) -------------------------------------------- */
+/* ---- String helpers (text.c) ----------------------------------------- */
 
 static void test_text(void)
 {
     char buf[8];
+    char bits[20];
     int v = 0;
     check(text_equal("ADD", "ADD") && !text_equal("ADD", "ADDI"), "text_equal");
     check(text_equal_ignore_case("add", "ADD") && !text_equal_ignore_case("ad", "ADD"),
@@ -572,6 +573,14 @@ static void test_text(void)
     check(text_length("") == 0 && text_length("main") == 4, "text_length");
     text_copy(buf, "fact_recursive", 8);
     check(text_equal(buf, "fact_re"), "text_copy cuts long text");
+    word_to_binary(0x5020, bits);
+    check(text_equal(bits, "0101 0000 0010 0000"), "word_to_binary 0x5020");
+    word_to_binary(0xFFFF, bits);
+    check(text_equal(bits, "1111 1111 1111 1111"), "word_to_binary 0xFFFF");
+    word_to_ascii(0x4869, buf);
+    check(text_equal(buf, "Hi"), "word_to_ascii printable bytes");
+    word_to_ascii(0x7F20, buf);
+    check(text_equal(buf, ". "), "word_to_ascii shows '.' for unprintable bytes");
     check(parse_number("12", &v) == 0 && v == 12, "parse_number decimal");
     check(parse_number("08", &v) == 0 && v == 8, "parse_number 08 (leading zero)");
     check(parse_number("-3", &v) == 0 && v == -3, "parse_number negative");
@@ -581,7 +590,7 @@ static void test_text(void)
           && parse_number("", &v) != 0, "parse_number rejects non-numbers");
 }
 
-/* ---- Golden runs from raw hex (SPEC 9) ---------------------------------- */
+/* ---- Golden runs from raw hex ---------------------------------------- */
 
 /*
  * load_hex: build a Program from hex words and load it (entry 0).
@@ -621,7 +630,7 @@ static const unsigned short RECURSIVE_HEX[] = {
 static const unsigned short RECURSIVE_DATA[] = { 0x0005, 0x0000 };
 
 /*
- * check_factorial: SPEC 9.1 expected final state.
+ * check_factorial: expected final state.
  */
 static void check_factorial(const CPU *cpu, const char *label)
 {
@@ -635,7 +644,7 @@ static void check_factorial(const CPU *cpu, const char *label)
 }
 
 /*
- * check_power: SPEC 9.2 expected final state.
+ * check_power: expected final state.
  */
 static void check_power(const CPU *cpu, const char *label)
 {
@@ -651,11 +660,11 @@ static void check_power(const CPU *cpu, const char *label)
 
 /*
  * run_recursive: step the loaded recursive program to HALT, checking the
- * stack after each of the 5 CALLs against the SPEC 9.3 table.
+ * stack after each of the 5 CALLs against the expected values.
  */
 static void run_recursive(CPU *cpu, const char *label)
 {
-    /* SPEC 9.3: step, SP = FP, and the new frame (saved FP, return, arg) */
+    /* Expected: step, SP = FP, and the new frame (saved FP, return, arg) */
     static const int call_step[5] = { 3, 9, 15, 21, 27 };
     static const int call_sp[5] = { 0xFD, 0xFA, 0xF7, 0xF4, 0xF1 };
     static const int frame[5][3] = {
@@ -723,7 +732,7 @@ static void test_golden_hex(void)
     run_recursive(&cpu, "(hex)");
 }
 
-/* ---- Assembler: SPEC 9.4 rows, both ways -------------------------------- */
+/* ---- Assembler: every instruction, both ways ------------------------- */
 
 static void test_encoding_table(void)
 {
@@ -754,15 +763,15 @@ static void test_encoding_table(void)
             printf("  disassemble %04X = \"%s\", expected \"%s\"\n", HEX[i], text, ASM[i]);
         }
     }
-    check(ok_asm, "SPEC 9.4: all 24 rows assemble to the right hex");
-    check(ok_dis, "SPEC 9.4: all 24 rows disassemble back to the same text");
+    check(ok_asm, "all 24 instructions assemble to the right hex");
+    check(ok_dis, "all 24 instructions disassemble back to the same text");
     disassemble(0xC000, 0, text);
     check(text_equal(text, ".word 0xC000  ; invalid"), "disassemble a reserved opcode");
     disassemble(0x2BE0, 0, text);
     check(text_equal(text, "LDR R3, [SP+0]"), "disassemble shows +0");
 }
 
-/* ---- Assembler: syntax rules (SPEC 3.9) --------------------------------- */
+/* ---- Assembler: syntax rules ----------------------------------------- */
 
 static void test_syntax(void)
 {
@@ -805,7 +814,7 @@ static void test_syntax(void)
     check(prog.source_line[0] == 3 && prog.source_line[7] == 11, "syntax: source line numbers");
 }
 
-/* ---- Assembler errors (SPEC 3.8) ----------------------------------------- */
+/* ---- Assembler errors ------------------------------------------------ */
 
 /*
  * expect_asm_error: assembling lines must fail with this kind on this line.
@@ -868,7 +877,7 @@ static void test_asm_errors(void)
                      "line 0: data segment too large: 33 words (max 32)");
 }
 
-/* ---- Assembled programs: machine code + golden runs (SPEC 9) -------------- */
+/* ---- Assembled programs: machine code + golden runs ------------------ */
 
 /*
  * assemble_builtin: assemble a program from programs.c; 1 if ok.
@@ -914,7 +923,7 @@ static void test_assembled_a1(void)
 
     check(assemble_builtin("factorial", &prog), "factorial assembles");
     check(prog.text_len == 8 && same_words(prog.text, FACTORIAL_HEX, 8),
-          "factorial: machine code = SPEC 9.1");
+          "factorial: machine code as expected");
     check(prog.data_len == 2 && same_words(prog.data, FACTORIAL_DATA, 2), "factorial: data");
     check(prog.n_symbols == 4 && text_equal(prog.symbols[1].name, "loop")
           && prog.symbols[1].addr == 2 && prog.symbols[3].addr == 0x61, "factorial: labels");
@@ -931,7 +940,7 @@ static void test_assembled_a1(void)
 
     check(assemble_builtin("power", &prog), "power assembles");
     check(prog.text_len == 13 && same_words(prog.text, POWER_HEX, 13),
-          "power: machine code = SPEC 9.2");
+          "power: machine code as expected");
     check(prog.data_len == 3 && same_words(prog.data, POWER_DATA, 3), "power: data");
     load_program(&prog, &cpu, &err);
     cpu_run(&cpu, DEFAULT_MAX_STEPS, &err);
@@ -942,7 +951,7 @@ static void test_assembled_a1(void)
 #if ASSIGNMENT == 0 || ASSIGNMENT == 2
 static void test_assembled_a2(void)
 {
-    /* SPEC 7.4 INSTRUCTION column */
+    /* Expected INSTRUCTION column */
     static const char *const LISTING[19] = {
         "LD R1, n", "PUSH R1", "CALL fact", "ADDI SP, 1", "ST R0, result", "OUT R0",
         "HALT", "LDR R1, [FP+2]", "CMPI R1, 2", "JN base", "SUBI R1, 1", "PUSH R1",
@@ -957,7 +966,7 @@ static void test_assembled_a2(void)
 
     check(assemble_builtin("recursive", &prog), "recursive assembles");
     check(prog.text_len == 19 && same_words(prog.text, RECURSIVE_HEX, 19),
-          "recursive: machine code = SPEC 9.3");
+          "recursive: machine code as expected");
     check(prog.data_len == 2 && same_words(prog.data, RECURSIVE_DATA, 2), "recursive: data");
     for (i = 0; i < 5; i++) {
         if (!text_equal(prog.symbols[i].name, NAMES[i]) || prog.symbols[i].addr != ADDRS[i]) {
@@ -973,13 +982,13 @@ static void test_assembled_a2(void)
             printf("  %02X: \"%s\", expected \"%s\"\n", i, text, LISTING[i]);
         }
     }
-    check(ok, "recursive: disassembly = SPEC 7.4 listing");
+    check(ok, "recursive: disassembly as expected");
     load_program(&prog, &cpu, &err);
     run_recursive(&cpu, "(assembled)");
 }
 #endif
 
-/* ---- Main --------------------------------------------------------------- */
+/* ---- Main ------------------------------------------------------------ */
 
 int main(void)
 {
@@ -1032,7 +1041,7 @@ int main(void)
     test_asm_errors();
     test_programs_in_build();
 
-    printf("Golden runs (SPEC 9)\n");
+    printf("Golden runs\n");
     test_golden_hex();
 #if ASSIGNMENT == 0 || ASSIGNMENT == 1
     test_assembled_a1();

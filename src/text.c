@@ -7,6 +7,15 @@
  */
 #include "text.h"
 
+/* to_upper: 'a'..'z' -> 'A'..'Z', anything else unchanged */
+static char to_upper(char c)
+{
+    if (c >= 'a' && c <= 'z') {
+        return (char)(c - 'a' + 'A');
+    }
+    return c;
+}
+
 /*
  * text_equal: are two strings exactly the same?
  * Returns 1 if equal, 0 if not.
@@ -77,15 +86,6 @@ int is_space(char c)
     return c == ' ' || c == '\t';
 }
 
-/* to_upper: 'a'..'z' -> 'A'..'Z', anything else unchanged */
-char to_upper(char c)
-{
-    if (c >= 'a' && c <= 'z') {
-        return (char)(c - 'a' + 'A');
-    }
-    return c;
-}
-
 /*
  * hex_digit_value: '0'..'9', 'a'..'f', 'A'..'F' -> 0..15, else -1.
  */
@@ -102,7 +102,7 @@ static int hex_digit_value(char c)
 }
 
 /*
- * parse_number: read a decimal or hex number (SPEC 3.9).
+ * parse_number: read a decimal or hex number.
  *   "12", "-3", "08"      -> decimal (leading zeros are fine)
  *   "0x1F", "-0x1"        -> hex
  * The whole string must be the number.
@@ -179,4 +179,36 @@ void text_append_int(char *dst, int value, int size)
     }
     tmp[i] = '\0';
     text_append(dst, tmp, size);
+}
+
+/*
+ * word_to_binary: 16-bit word -> "0101 0000 0010 0000" (groups of 4 bits).
+ *   out : at least 20 chars
+ */
+void word_to_binary(int word, char *out)
+{
+    int bit, n = 0;
+    for (bit = 15; bit >= 0; bit--) {       /* highest bit first */
+        out[n] = ((word >> bit) & 1) ? '1' : '0';
+        n++;
+        if (bit % 4 == 0 && bit > 0) {
+            out[n] = ' ';                   /* gap after every 4 bits */
+            n++;
+        }
+    }
+    out[n] = '\0';
+}
+
+/*
+ * word_to_ascii: 16-bit word -> its two bytes as characters, e.g. 0x5020 -> "P ".
+ * Bytes that are not printable ASCII show as '.'.
+ *   out : at least 3 chars
+ */
+void word_to_ascii(int word, char *out)
+{
+    int high = (word >> 8) & 0xFF;
+    int low = word & 0xFF;
+    out[0] = (high >= ' ' && high <= '~') ? (char)high : '.';
+    out[1] = (low >= ' ' && low <= '~') ? (char)low : '.';
+    out[2] = '\0';
 }

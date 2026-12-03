@@ -1,5 +1,5 @@
 /*
- * programs.c -- the assembly programs built into the simulator (SPEC 9)
+ * programs.c -- the assembly programs built into the simulator
  *
  * Purpose : Assignment 1: factorial (8! written in assembly) and
  *                         power (8^2, hand-translated from programs/power.c)
@@ -14,7 +14,7 @@
 
 #if ASSIGNMENT == 0 || ASSIGNMENT == 1
 
-/* Assignment 1: 8! written directly in SIM16 assembly (SPEC 9.1) */
+/* Assignment 1: 8! written directly in SIM16 assembly */
 static const char *const FACTORIAL_SRC[] = {
     "; factorial.asm -- Assignment 1, written directly in SIM16 assembly",
     "; Computes 8! = 40320 iteratively and stores it in `result`.",
@@ -34,7 +34,7 @@ static const char *const FACTORIAL_SRC[] = {
     "result:   .word 0"
 };
 
-/* Assignment 1: 8^2, hand-translated from programs/power.c (SPEC 9.2) */
+/* Assignment 1: 8^2, hand-translated from programs/power.c */
 static const char *const POWER_SRC[] = {
     "; power.asm -- Assignment 1, hand-translated from power.c",
     "; Computes base^exponent = 8^2 = 64",
@@ -67,7 +67,7 @@ static const char *const POWER_SRC[] = {
 #if ASSIGNMENT == 0 || ASSIGNMENT == 2
 
 /* Assignment 2: recursive factorial, hand-translated from
-   programs/fact_recursive.c (SPEC 9.3) */
+   programs/fact_recursive.c */
 static const char *const RECURSIVE_SRC[] = {
     "; fact_recursive.asm -- Assignment 2, hand-translated from fact_recursive.c",
     ".text",

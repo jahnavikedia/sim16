@@ -3,7 +3,6 @@
  *
  * Purpose : both assignments: our assembly language -> machine code, and
  *           machine code -> readable assembly (for every printed view).
- * Spec    : SPEC 3.9 (syntax), 3.10 (disassembly text), 3.8 (error messages).
  *
  *   Pass 1: read every line, give each label its address.
  *   Pass 2: read every line again, encode instructions and .word values
@@ -15,7 +14,7 @@
 #define LINE_LEN     128    /* longest source line we keep */
 #define MAX_OPERANDS 3      /* we store up to 3 to report "got 3" */
 
-/* Mnemonic and format of each opcode (index = opcode, SPEC 3.4) */
+/* Mnemonic and format of each opcode (index = opcode) */
 static const char *MNEMONICS[NUM_OPCODES] = {
     "HALT", "NOP", "LDI", "LD", "ST", "LDR", "STR", "MOV",
     "ADD", "SUB", "MUL", "ADDI", "SUBI", "CMP", "CMPI", "JMP",
@@ -49,7 +48,7 @@ typedef struct {
     int n_ops;
 } Line;
 
-/* ---- Errors ------------------------------------------------------------ */
+/* ---- Errors ---------------------------------------------------------- */
 
 /*
  * asm_error: fill in an assembler error and return -1.
@@ -64,7 +63,7 @@ static int asm_error(SimError *err, int kind, int line, int value, int addr, con
     return -1;
 }
 
-/* ---- Small parsing helpers -------------------------------------------- */
+/* ---- Small parsing helpers ------------------------------------------- */
 
 /*
  * skip_spaces: index of the first non-space character at or after i.
@@ -138,7 +137,7 @@ static int find_symbol(const Program *prog, const char *name)
     return -1;
 }
 
-/* ---- Reading one line -------------------------------------------------- */
+/* ---- Reading one line ------------------------------------------------ */
 
 /*
  * parse_line: split one source line into label / word / operands.
@@ -255,7 +254,7 @@ static int parse_line(const char *src, int line_no, Line *ln, SimError *err)
     return 0;
 }
 
-/* ---- Reading operands -------------------------------------------------- */
+/* ---- Reading operands ------------------------------------------------ */
 
 /*
  * read_register: operand text -> register number.
@@ -399,7 +398,7 @@ static int is_reserved(const char *name)
     return find_opcode(name) >= 0 || find_register(name) >= 0;
 }
 
-/* ---- The assembler ----------------------------------------------------- */
+/* ---- The assembler --------------------------------------------------- */
 
 /*
  * assemble: source lines -> Program (machine code, data, labels).
@@ -501,78 +500,46 @@ int assemble(const char *const *lines, int n_lines, Program *prog, SimError *err
     return 0;
 }
 
-/* ---- The disassembler -------------------------------------------------- */
+/* ---- The disassembler ------------------------------------------------ */
 
 /*
- * put_text / put_hex / put_int: add text to out at position pos.
- * Each returns the new position. (Our own sprintf, which is not allowed.)
+ * append_hex: add a hex number with a fixed number of digits to out.
  */
-static int put_text(char *out, int pos, const char *s)
-{
-    int i;
-    for (i = 0; s[i] != '\0' && pos < DISASM_LEN - 1; i++) {
-        out[pos] = s[i];
-        pos++;
-    }
-    out[pos] = '\0';
-    return pos;
-}
-
-static int put_hex(char *out, int pos, int value, int digits)
+static void append_hex(char *out, int value, int digits)
 {
     static const char HEX[] = "0123456789ABCDEF";
-    char tmp[8];
+    char tmp[5];
     int i;
-    for (i = digits - 1; i >= 0; i--) {         /* lowest digit last */
+    for (i = digits - 1; i >= 0; i--) {         /* lowest digit goes last */
         tmp[i] = HEX[value & 0xF];
         value >>= 4;
     }
     tmp[digits] = '\0';
-    return put_text(out, pos, tmp);
-}
-
-static int put_int(char *out, int pos, int value)
-{
-    char tmp[12];
-    int n = 0, i;
-    char digits[12];
-    if (value < 0) {
-        pos = put_text(out, pos, "-");
-        value = -value;
-    }
-    do {                                        /* digits come out reversed */
-        digits[n] = (char)('0' + value % 10);
-        n++;
-        value /= 10;
-    } while (value > 0);
-    for (i = 0; i < n; i++) {
-        tmp[i] = digits[n - 1 - i];
-    }
-    tmp[n] = '\0';
-    return put_text(out, pos, tmp);
+    text_append(out, tmp, DISASM_LEN);
 }
 
 /*
- * put_address: a label name if one fits the rule (SPEC 3.10), else "0x%02X".
+ * append_address: add a label name if there is one at addr, else "0x%02X".
  *   jump : 1 = jump target (TEXT labels only), 0 = LD/ST address (>= 0x60)
  */
-static int put_address(char *out, int pos, int addr, int jump, const Program *prog)
+static void append_address(char *out, int addr, int jump, const Program *prog)
 {
     int i, a;
     if (prog != 0) {
         for (i = 0; i < prog->n_symbols; i++) {         /* first match wins */
             a = prog->symbols[i].addr;
             if (a == addr && (jump ? a < TEXT_END : a >= DATA_BASE)) {
-                return put_text(out, pos, prog->symbols[i].name);
+                text_append(out, prog->symbols[i].name, DISASM_LEN);
+                return;
             }
         }
     }
-    pos = put_text(out, pos, "0x");
-    return put_hex(out, pos, addr, 2);
+    text_append(out, "0x", DISASM_LEN);
+    append_hex(out, addr, 2);
 }
 
 /*
- * disassemble: one word -> canonical assembly text (SPEC 3.10).
+ * disassemble: one word -> assembly text.
  *   prog : labels to show instead of addresses, or 0 for plain hex
  *   out  : at least DISASM_LEN chars
  * Examples: "LDR R1, [FP+2]", "JNZ loop", ".word 0xC000  ; invalid"
@@ -580,59 +547,51 @@ static int put_address(char *out, int pos, int addr, int jump, const Program *pr
 void disassemble(unsigned short word, const Program *prog, char *out)
 {
     int opcode = (word >> OP_SHIFT) & OP_MASK;
-    int rd = (word >> RD_SHIFT) & REG_MASK;
-    int rs = (word >> RS_SHIFT) & REG_MASK;
+    const char *rd = REG_NAMES[(word >> RD_SHIFT) & REG_MASK];
+    const char *rs = REG_NAMES[(word >> RS_SHIFT) & REG_MASK];
     int off = word & OFF5_MASK;
     int imm = word & IMM8_MASK;
-    int pos;
 
     if (off & 0x10) {
         off -= 32;                              /* sign-extend */
     }
     out[0] = '\0';
     if (opcode >= NUM_OPCODES) {                /* reserved opcode */
-        pos = put_text(out, 0, ".word 0x");
-        pos = put_hex(out, pos, word, 4);
-        put_text(out, pos, "  ; invalid");
+        text_append(out, ".word 0x", DISASM_LEN);
+        append_hex(out, word, 4);
+        text_append(out, "  ; invalid", DISASM_LEN);
         return;
     }
 
-    pos = put_text(out, 0, MNEMONICS[opcode]);
+    text_append(out, MNEMONICS[opcode], DISASM_LEN);
+    if (FORMATS[opcode] != FMT_N) {
+        text_append(out, " ", DISASM_LEN);
+    }
+    if (FORMATS[opcode] != FMT_N && FORMATS[opcode] != FMT_J) {
+        text_append(out, rd, DISASM_LEN);       /* every other format starts with rd */
+    }
     switch (FORMATS[opcode]) {
-    case FMT_N:                                 /* HALT */
-        break;
     case FMT_R:                                 /* ADD R1, R2 */
-        pos = put_text(out, pos, " ");
-        pos = put_text(out, pos, REG_NAMES[rd]);
-        pos = put_text(out, pos, ", ");
-        put_text(out, pos, REG_NAMES[rs]);
+        text_append(out, ", ", DISASM_LEN);
+        text_append(out, rs, DISASM_LEN);
         break;
     case FMT_I:                                 /* LDI R0, 1  /  LD R1, n */
-        pos = put_text(out, pos, " ");
-        pos = put_text(out, pos, REG_NAMES[rd]);
-        pos = put_text(out, pos, ", ");
+        text_append(out, ", ", DISASM_LEN);
         if (opcode == OP_LD || opcode == OP_ST) {
-            put_address(out, pos, imm, 0, prog);
+            append_address(out, imm, 0, prog);
         } else {
-            put_int(out, pos, imm);
+            text_append_int(out, imm, DISASM_LEN);
         }
         break;
     case FMT_M:                                 /* LDR R1, [FP+2] (sign always shown) */
-        pos = put_text(out, pos, " ");
-        pos = put_text(out, pos, REG_NAMES[rd]);
-        pos = put_text(out, pos, ", [");
-        pos = put_text(out, pos, REG_NAMES[rs]);
-        pos = put_text(out, pos, off < 0 ? "" : "+");
-        pos = put_int(out, pos, off);
-        put_text(out, pos, "]");
+        text_append(out, ", [", DISASM_LEN);
+        text_append(out, rs, DISASM_LEN);
+        text_append(out, off < 0 ? "" : "+", DISASM_LEN);
+        text_append_int(out, off, DISASM_LEN);
+        text_append(out, "]", DISASM_LEN);
         break;
     case FMT_J:                                 /* JNZ loop */
-        pos = put_text(out, pos, " ");
-        put_address(out, pos, imm, 1, prog);
-        break;
-    case FMT_S:                                 /* PUSH R1 */
-        pos = put_text(out, pos, " ");
-        put_text(out, pos, REG_NAMES[rd]);
+        append_address(out, imm, 1, prog);
         break;
     }
 }

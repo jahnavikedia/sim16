@@ -1,6 +1,6 @@
 # SIM16: Assignment 1, CPU Design
 
-Our own 16-bit CPU (SIM16), running 8! written in assembly and 8² written in C and translated to assembly, with memory shown after every instruction.
+Our own 16-bit CPU (SIM16), running 8! written in assembly and 8² written in C and translated to assembly, with memory shown in binary, hex and ASCII after every instruction.
 
 ## Requirements
 
@@ -48,7 +48,9 @@ make
 | `PC  IR  Z N` | Next instruction address, instruction register, zero / negative flags |
 | `R0 … R5  FP  SP` | Registers (FP = R6 frame pointer, SP = R7 stack pointer) |
 | `*` after a value | Changed by this instruction |
-| `TEXT / DATA / HEAP / STACK` rows | Memory block: code, globals, heap, top of stack |
+| `MEMORY` lines | One word each: address, binary, hex, ASCII, and what it means |
+| `ASCII` column | The word's two bytes as characters (`.` = not printable) |
+| `<- ran` | The instruction that just ran |
 | `OUTPUT> 40320` | Value printed by the `OUT` instruction |
 
 ## Files
@@ -62,7 +64,7 @@ make
 | `src/cpu.h`, `src/cpu.c` | CPU: registers, fetch / decode / execute, all 24 instructions, stack, CALL/RET |
 | `src/assembler.h`, `src/assembler.c` | Assembler (two passes) and disassembler |
 | `src/loader.h`, `src/loader.c` | Loads a program into the 4 memory segments |
-| `src/printer.h`, `src/printer.c` | Every printed view (registers, memory grid, segments) |
+| `src/printer.h`, `src/printer.c` | Every printed view (registers, memory, segments) |
 | `src/programs.h`, `src/programs.c` | The assembly programs (8!, 8²) |
 | `src/text.h`, `src/text.c` | Own string helpers (only `printf` / `putchar` allowed) |
 | `src/main.c` | Command line |

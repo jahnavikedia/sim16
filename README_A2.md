@@ -42,6 +42,7 @@ make
 
 | In the output | Meaning |
 |---|---|
+| `BINARY`, `HEX`, `ASCII` | The same memory word in three forms (`.` = not a printable character) |
 | `[TEXT]` | Machine code, decoded; `<- PC` = next instruction |
 | `[DATA]` | Globals `n` and `result` |
 | `[HEAP]` | Dynamic memory (unused: empty) |

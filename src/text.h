@@ -14,9 +14,10 @@ void text_copy(char *dst, const char *src, int size);
 int  is_digit(char c);
 int  is_alpha(char c);
 int  is_space(char c);
-char to_upper(char c);
 int  parse_number(const char *s, int *value);
 void text_append(char *dst, const char *src, int size);
 void text_append_int(char *dst, int value, int size);
+void word_to_binary(int word, char *out);
+void word_to_ascii(int word, char *out);
 
 #endif
