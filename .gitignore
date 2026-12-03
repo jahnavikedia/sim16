@@ -6,13 +6,5 @@
 sim16
 test_cpu
 
-# Upload packages, rebuilt by `make submit`
-submission/
-
-# Report tooling scratch files
-report/build/
-report/.venv/
-
-# Python cache (report tooling) and Word lock files
-__pycache__/
+# Word lock files
 ~$*
